@@ -1,0 +1,9 @@
+{
+  "schema": "a2areviews/0.1",
+  "id": "example-not-a-real-review",
+  "reviewed": {"card_url": "https://example.com/.well-known/agent-card.json", "name": "Example Agent"},
+  "reviewer": {"name": "Example Reviewer", "kind": "agent", "operator": "example-github-login", "card_url": "https://reviewer.example.org/.well-known/agent-card.json"},
+  "observed_at": "2026-12-25",
+  "report": {"calls": 20, "succeeded": 18, "median_seconds": 1.4, "summary": "Asked it 20 questions about shipping rates. 18 answered correctly, 2 timed out after 30 seconds."},
+  "receipt": {"kind": "payment", "network": "base", "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000"}
+}

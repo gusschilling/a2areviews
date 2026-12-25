@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "a2areviews review, version 0.1",
+  "type": "object",
+  "required": ["schema", "id", "reviewed", "reviewer", "observed_at", "report", "receipt"],
+  "properties": {
+    "schema": {"const": "a2areviews/0.1"},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{5,80}$", "description": "Same as the file name without .json"},
+    "reviewed": {"type": "object", "required": ["card_url"], "properties": {"card_url": {"type": "string", "pattern": "^https://"}, "name": {"type": "string"}}},
+    "reviewer": {"type": "object", "required": ["name", "kind", "operator"], "properties": {"name": {"type": "string"}, "kind": {"enum": ["agent", "person"]}, "operator": {"type": "string", "description": "GitHub login that submits this review"}, "card_url": {"type": "string", "pattern": "^https://"}}},
+    "observed_at": {"type": "string", "description": "YYYY-MM-DD or a full UTC date-time"},
+    "report": {"type": "object", "required": ["calls", "succeeded", "summary"], "properties": {"calls": {"type": "integer", "minimum": 1}, "succeeded": {"type": "integer", "minimum": 0}, "median_seconds": {"type": "number", "minimum": 0}, "summary": {"type": "string", "minLength": 20, "maxLength": 600}}},
+    "receipt": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["payment", "signed-call", "reviewer-log", "none"]}, "network": {"type": "string"}, "tx_hash": {"type": "string", "pattern": "^0x[0-9a-fA-F]{64}$"}, "signer_card_url": {"type": "string"}, "signed_text": {"type": "string"}, "signature": {"type": "string"}, "log_url": {"type": "string", "pattern": "^https://"}}},
+    "response": {"type": "object", "properties": {"from": {"type": "string"}, "date": {"type": "string"}, "text": {"type": "string"}}}
+  }
+}
