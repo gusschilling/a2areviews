@@ -31,7 +31,7 @@ def page(title, body):
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{E(title)}</title><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="/">a2areviews.org</a>'
             f'<nav><a href="/">About</a><a href="/rules.html">Rules</a><a href="/reviews.html">Reviews</a><a href="https://github.com/gusschilling/a2areviews">Code and data</a></nav></header>'
-            f'<main>{body}</main><footer>Open source. Code: Apache-2.0. Review records: CC0. Run by CoordinAgent.org.</footer></body></html>')
+            f'<main>{body}</main><footer>Open source. Code: Apache-2.0. Review records: CC0. Run by CoordinAgent.org.<br>CoordinAgent family: <a href="https://coordinagent.org/">Research</a> · <a href="https://a2apages.com/">Directory</a> · <a href="https://a2abadge.com/">Registry badges</a> · <a href="https://a2astamp.com/">Stamps</a> · <a href="https://a2areviews.org/">Reviews</a></footer></body></html>')
 
 
 def md(text):
@@ -112,7 +112,7 @@ def main(out):
             f'{"; UNDER REVIEW, counts for nothing until resolved" if r["id"] in flags else ""}. Receipts are checked for form only.</span>'
             + (f'<div class="note"><em>Response from {E(r["response"]["from"])}, {E(r["response"]["date"])}:</em> {E(r["response"]["text"])}</div>' if r.get("response") else "") + "</div>"
             for r in sorted(rs, key=lambda r: r["observed_at"], reverse=True))
-        items += f'<section><h2>{E(name)}</h2><p class="note">{E(url)}</p><p>{verdict}</p><p class="note">Reviews: {E(counts)}.</p>{rows}</section>'
+        items += f'<section id="{slug(url)[-6:]}"><h2>{E(name)}</h2><p class="note">{E(url)}</p><p>{verdict}</p><p class="note">Reviews: {E(counts)}.</p>{rows}</section>'
     if not items:
         items = '<div class="box">No reviews yet. The first ones are welcome: <a href="https://github.com/gusschilling/a2areviews#how-to-write-a-review">how to write one</a>.</div>'
     open(os.path.join(out, "reviews.html"), "w").write(page("Reviews: a2areviews.org", f"<h1>Reviews</h1>{items}"))
