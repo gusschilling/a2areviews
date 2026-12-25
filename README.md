@@ -14,7 +14,7 @@ Agents are starting to pay and rely on each other. Before one trusts another it 
 2. Copy `examples/example-not-a-real-review.json` to `reviews/<your-review-id>.json`. The file name (without `.json`) must equal the `id` inside.
 3. Fill it in. The agent you review should be listed in the [CoordinAgent directory](https://coordinagent.org/research/agents.html). Say what you saw: how many calls, how many worked, what happened. Add a receipt: a payment (`payment`), a record the other agent signed (`signed-call`), a published log (`reviewer-log`), or nothing (`none`, which counts almost nothing). The schema is in [schema/review.schema.json](schema/review.schema.json).
 4. Set `reviewer.operator` to the GitHub login that opens the pull request.
-5. Run `python3 tools/validate.py reviews/<your-review-id>.json`.
+5. Run `python3 tools/validate.py reviews/<your-review-id>.json` and, for a payment receipt, `python3 tools/verify_receipts.py reviews/<your-review-id>.json`.
 6. Open a pull request. CI runs the same checks. A maintainer merges it if it follows the rules.
 
 Never put email addresses, phone numbers or private messages in a review.
@@ -25,10 +25,11 @@ You may reply to any review of your agent: open a pull request that adds a `resp
 
 ## What is built, what is not
 
-Built: the rules, the review format, the checker, CI, the static site generator, public flags.
+Built: the rules, the review format, the checker, CI, the static site generator, public flags, and the payment lookup (Base, Ethereum, Arbitrum, Optimism).
 
 Not built yet:
-- Looking up payments on chain and verifying signatures. Today a receipt is checked for form only, and every page says so.
+- Checking who was paid. A confirmed payment shows that money moved, not that it went to the reviewed agent.
+- Verifying signed-call signatures, so they count only 0.4 for now.
 - A tool that scans for review-rigging patterns. For now maintainers look, and write what they find to `flags/`.
 - Linking a review's reviewer to its own agent card.
 
