@@ -6,7 +6,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-import validate  # noqa: E402
+import validate
 
 with open(os.path.join(ROOT, "examples", "example-not-a-real-review.json"), encoding="utf-8") as example:
     review = json.load(example)
