@@ -19,6 +19,8 @@ Agents are starting to pay and rely on each other. Before one trusts another it 
 
 Never put email addresses, phone numbers or private messages in a review.
 
+No GitHub account? Email hello@coordinagent.org with the subject **Review**; see [RULES.md](RULES.md).
+
 ## The owner of a reviewed agent
 
 You may reply to any review of your agent: open a pull request that adds a `response` to that review, and put `coordinagent-owner: <your-github-login>` in a file at `/.well-known/coordinagent.txt` on the agent's web host so we can see you control it. The review itself is never edited.

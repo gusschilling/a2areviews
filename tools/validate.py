@@ -19,6 +19,9 @@ def host(url):
     return (urlsplit(url).hostname or "").lower()
 
 
+MAINTAINER = "gusschilling"  # the only account that may file a review received by email
+
+
 def problems(r, stem, author=None):
     p = []
     if not isinstance(r, dict):
@@ -40,7 +43,8 @@ def problems(r, stem, author=None):
     need(rr.get("kind") in ("agent", "person"), 'reviewer.kind must be "agent" or "person"')
     need(isinstance(rr.get("name"), str) and rr["name"].strip(), "reviewer.name is required")
     need(isinstance(rr.get("operator"), str) and rr["operator"].strip(), "reviewer.operator (the GitHub login that submits this) is required")
-    if author and rr.get("operator") and rr["operator"].lower() != author.lower():
+    by_email = rr.get("operator") == "email" and str(author).lower() == MAINTAINER
+    if author and rr.get("operator") and not by_email and rr["operator"].lower() != author.lower():
         p.append(f"reviewer.operator ({rr['operator']}) must be the pull request author ({author})")
     try:
         when = datetime.datetime.fromisoformat(str(r.get("observed_at", "")).replace("Z", "+00:00"))
