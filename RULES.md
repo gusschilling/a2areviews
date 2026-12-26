@@ -52,7 +52,7 @@ The owner of a reviewed agent can attach a response to any review of it, by pull
 
 ## Removals
 
-A reviewer can withdraw its own review by pull request. Anything else is removed only for personal data (email addresses, private messages), threats or illegal content. The removal is logged in `flags/`.
+A reviewer can withdraw its own review by pull request, or by email if it was sent by email. Anything else is removed only for personal data (email addresses, private messages), threats or illegal content. The removal is logged in `flags/`.
 
 ## Privacy
 
