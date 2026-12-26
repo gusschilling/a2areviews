@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check review files against RULES.md. Standard library only.
 Usage: validate.py [FILE ...]   (no files: every file in reviews/ and examples/)
-Set PR_AUTHOR to the pull request author's GitHub login to check reviewer.operator."""
+Set PR_AUTHOR to the pull request author's GitHub login to check reviewer.operator, and CHANGED to the files that pull request
+adds or changes (one per line), so that reviews already merged are not held against a later author."""
 import datetime
 import glob
 import json
@@ -17,6 +18,9 @@ KINDS = ("payment", "signed-call", "reviewer-log", "none")
 
 def host(url):
     return (urlsplit(url).hostname or "").lower()
+
+
+MAINTAINER = "gusschilling"  # the only account that may file a review received by email
 
 
 def problems(r, stem, author=None):
@@ -40,7 +44,9 @@ def problems(r, stem, author=None):
     need(rr.get("kind") in ("agent", "person"), 'reviewer.kind must be "agent" or "person"')
     need(isinstance(rr.get("name"), str) and rr["name"].strip(), "reviewer.name is required")
     need(isinstance(rr.get("operator"), str) and rr["operator"].strip(), "reviewer.operator (the GitHub login that submits this) is required")
-    if author and rr.get("operator") and rr["operator"].lower() != author.lower():
+    by_email = rr.get("operator") == "email" and str(author).lower() == MAINTAINER
+    claimed = str(rr.get("operator", "")).lower()
+    if author and claimed and not by_email and (claimed == "email" or claimed != author.lower()):
         p.append(f"reviewer.operator ({rr['operator']}) must be the pull request author ({author})")
     try:
         when = datetime.datetime.fromisoformat(str(r.get("observed_at", "")).replace("Z", "+00:00"))
@@ -82,6 +88,7 @@ def problems(r, stem, author=None):
 def main(argv):
     files = argv or sorted(glob.glob(os.path.join(ROOT, "reviews", "*.json")) + glob.glob(os.path.join(ROOT, "examples", "*.json")))
     author, bad = os.environ.get("PR_AUTHOR"), 0
+    changed = {os.path.basename(name) for name in os.environ.get("CHANGED", "").splitlines()}
     for f in files:
         stem = os.path.basename(f)[:-5]
         try:
@@ -91,7 +98,8 @@ def main(argv):
             bad += 1
             continue
         # example files are format samples: they skip the author check
-        found = problems(r, stem, None if "examples" in f.replace("\\", "/") else author)
+        theirs = "examples" not in f.replace("\\", "/") and os.path.basename(f) in changed
+        found = problems(r, stem, author if theirs else None)
         if found:
             bad += 1
             print(f"FAIL {f}")
