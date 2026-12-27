@@ -40,7 +40,7 @@ def verify_payment(network, tx_hash, observed_at, call=rpc):
             return {"status": "failed-tx", "detail": "the transaction failed on chain"}
         block = call(url, "eth_getBlockByNumber", [rec["blockNumber"], False]).get("result") or {}
         mined = datetime.datetime.fromtimestamp(int(block["timestamp"], 16), datetime.UTC)
-    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as e:  # network or malformed answer: never guess
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError, OverflowError) as e:  # network or malformed answer: never guess
         return {"status": "unreachable", "detail": f"lookup failed: {type(e).__name__}"}
     when = datetime.datetime.fromisoformat(str(observed_at))
     if when.tzinfo is None:
