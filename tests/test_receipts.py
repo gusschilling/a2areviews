@@ -1,6 +1,7 @@
 import os
 import sys
 import unittest
+from typing import ClassVar
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import verify_receipts as v
@@ -17,7 +18,7 @@ def fake(receipt, ts=1_766_600_000):  # 2025-12-24
 
 
 class Receipts(unittest.TestCase):
-    ok = {"status": "0x1", "blockNumber": "0x10"}
+    ok: ClassVar = {"status": "0x1", "blockNumber": "0x10"}
 
     def test_confirmed(self):
         self.assertEqual(v.verify_payment("base", TX, "2026-12-25", fake(self.ok))["status"], "confirmed")

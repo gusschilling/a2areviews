@@ -9,10 +9,11 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EMAIL = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)
+EMAIL = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.IGNORECASE)
 KINDS = ("payment", "signed-call", "reviewer-log", "none")
 
 
@@ -49,10 +50,10 @@ def problems(r, stem, author=None):
     if author and claimed and not by_email and (claimed == "email" or claimed != author.lower()):
         p.append(f"reviewer.operator ({rr['operator']}) must be the pull request author ({author})")
     try:
-        when = datetime.datetime.fromisoformat(str(r.get("observed_at", "")).replace("Z", "+00:00"))
+        when = datetime.datetime.fromisoformat(str(r.get("observed_at", "")))
         if when.tzinfo is None:
-            when = when.replace(tzinfo=datetime.timezone.utc)
-        need(when <= datetime.datetime.now(datetime.timezone.utc), "observed_at is in the future")
+            when = when.replace(tzinfo=datetime.UTC)
+        need(when <= datetime.datetime.now(datetime.UTC), "observed_at is in the future")
     except ValueError:
         p.append("observed_at must be YYYY-MM-DD or a UTC date-time")
     calls, ok = rep.get("calls"), rep.get("succeeded")
@@ -92,7 +93,7 @@ def main(argv):
     for f in files:
         stem = os.path.basename(f)[:-5]
         try:
-            r = json.load(open(f, encoding="utf-8"))
+            r = json.loads(Path(f).read_text(encoding="utf-8"))
         except (OSError, ValueError) as e:
             print(f"FAIL {f}: not readable JSON ({e})")
             bad += 1
