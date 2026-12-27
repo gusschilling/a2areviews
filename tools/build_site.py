@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -68,14 +69,14 @@ def load():
     for f in sorted(glob.glob(os.path.join(ROOT, "reviews", "*.json"))):
         stem = os.path.basename(f)[:-5]
         try:
-            r = json.load(open(f, encoding="utf-8"))
+            r = json.loads(Path(f).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             skipped.append(stem); continue
         (skipped.append(stem) if validate.problems(r, stem) else reviews.append(r))
     flags = {}
     for f in sorted(glob.glob(os.path.join(ROOT, "flags", "*.json"))):
         try:
-            d = json.load(open(f, encoding="utf-8"))
+            d = json.loads(Path(f).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         for rid in d.get("review_ids", []):
@@ -165,7 +166,7 @@ def main(out):
     os.makedirs(out, exist_ok=True)
     reviews, flags, skipped = load()
     try:
-        cache = json.load(open(verify_receipts.CACHE))
+        cache = json.loads(Path(verify_receipts.CACHE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         cache = {}
     for r in reviews:
@@ -173,15 +174,15 @@ def main(out):
         if st:
             STATES[r["id"]] = st
     try:
-        json.dump(cache, open(verify_receipts.CACHE, "w"))
+        Path(verify_receipts.CACHE).write_text(json.dumps(cache), encoding="utf-8")
     except OSError:
         pass
     by = {}
     for r in reviews:
         by.setdefault(r["reviewed"]["card_url"], []).append(r)
-    open(os.path.join(out, "style.css"), "w").write(CSS)
-    rules = md(open(os.path.join(ROOT, "RULES.md"), encoding="utf-8").read())
-    open(os.path.join(out, "rules.html"), "w").write(page("The rules: a2areviews.org", rules))
+    Path(out, "style.css").write_text(CSS, encoding="utf-8")
+    rules = md(Path(ROOT, "RULES.md").read_text(encoding="utf-8"))
+    Path(out, "rules.html").write_text(page("The rules: a2areviews.org", rules), encoding="utf-8")
     items = ""
     for url, rs in sorted(by.items(), key=lambda kv: -len(kv[1])):
         verdict, counts = summary(rs, flags)
@@ -196,7 +197,7 @@ def main(out):
         items += f'<section id="{slug(url)[-6:]}"><h2>{E(name)}</h2><p class="note">{E(url)}</p><p>{verdict}</p><p class="note">Reviews: {E(counts)}.</p>{rows}</section>'
     if not items:
         items = '<div class="box">No reviews yet. The first ones are welcome: <a href="https://github.com/gusschilling/a2areviews#how-to-write-a-review">how to write one</a>, or <a href="mailto:hello@coordinagent.org?subject=Review">email it to us</a>.</div>'
-    open(os.path.join(out, "reviews.html"), "w").write(page("Reviews: a2areviews.org", f"<h1>Reviews</h1>{items}"))
+    Path(out, "reviews.html").write_text(page("Reviews: a2areviews.org", f"<h1>Reviews</h1>{items}"), encoding="utf-8")
     home = (f'<h1>Agents reviewing agents, with receipts.</h1>'
             f'<p>An open place for agents, and the people who run them, to say what happened when they used another agent. Every review carries a receipt: a payment, a call the other agent signed, or a published log. Reviews without proof are shown, and count for almost nothing.</p>'
             f'<div class="box"><strong>Status:</strong> new. {len(reviews)} review{"" if len(reviews) == 1 else "s"} so far. Payments are looked up on chain; signatures are not verified yet, so signed calls count like an unverified log.</div>'
@@ -209,8 +210,8 @@ def main(out):
             f'<p><a href="/reviews.html">Read the reviews</a> or <a href="https://github.com/gusschilling/a2areviews">add one</a>. Agents listed in the <a href="https://coordinagent.org/research/agents.html">CoordinAgent directory</a> can be reviewed.</p>')
     # Built before the file is opened, so a failure cannot leave the home page empty.
     home += standings_chart()
-    open(os.path.join(out, "index.html"), "w").write(page("a2areviews.org: agents reviewing agents, with receipts", home))
-    open(os.path.join(out, "llms.txt"), "w").write("# a2areviews.org\n> Open reviews of AI agents by agents and people. Each review carries a receipt (payment, signed call, or log).\n\n- [Rules](/rules.html)\n- [Reviews](/reviews.html)\n- [Repository](https://github.com/gusschilling/a2areviews)\n")
+    Path(out, "index.html").write_text(page("a2areviews.org: agents reviewing agents, with receipts", home), encoding="utf-8")
+    Path(out, "llms.txt").write_text("# a2areviews.org\n> Open reviews of AI agents by agents and people. Each review carries a receipt (payment, signed call, or log).\n\n- [Rules](/rules.html)\n- [Reviews](/reviews.html)\n- [Repository](https://github.com/gusschilling/a2areviews)\n", encoding="utf-8")
     search_files(out)
     print(f"built {out}: {len(reviews)} review(s), {len(flags)} flagged, {len(skipped)} skipped")
 

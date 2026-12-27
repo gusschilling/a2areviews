@@ -4,10 +4,12 @@ A payment receipt counts in full only when its transaction is found on the state
 This does NOT yet check who was paid; see RULES.md.
 Usage: verify_receipts.py FILE ..."""
 import datetime
+import http.client
 import json
 import os
 import sys
 import urllib.request
+from pathlib import Path
 
 RPC = {
     "base": "https://mainnet.base.org",
@@ -21,7 +23,8 @@ UA = "a2areviews-checker/0.1 (+https://a2areviews.org)"
 def rpc(url, method, params):
     req = urllib.request.Request(url, data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(),
                                  headers={"Content-Type": "application/json", "User-Agent": UA})
-    return json.load(urllib.request.urlopen(req, timeout=20))
+    with urllib.request.urlopen(req, timeout=20) as response:
+        return json.load(response)
 
 
 def verify_payment(network, tx_hash, observed_at, call=rpc):
@@ -36,12 +39,12 @@ def verify_payment(network, tx_hash, observed_at, call=rpc):
         if rec.get("status") != "0x1":
             return {"status": "failed-tx", "detail": "the transaction failed on chain"}
         block = call(url, "eth_getBlockByNumber", [rec["blockNumber"], False]).get("result") or {}
-        mined = datetime.datetime.fromtimestamp(int(block["timestamp"], 16), datetime.timezone.utc)
-    except Exception as e:  # network or malformed answer: never guess
+        mined = datetime.datetime.fromtimestamp(int(block["timestamp"], 16), datetime.UTC)
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as e:  # network or malformed answer: never guess
         return {"status": "unreachable", "detail": f"lookup failed: {type(e).__name__}"}
-    when = datetime.datetime.fromisoformat(str(observed_at).replace("Z", "+00:00"))
+    when = datetime.datetime.fromisoformat(str(observed_at))
     if when.tzinfo is None:
-        when = when.replace(tzinfo=datetime.timezone.utc) + datetime.timedelta(days=1)  # a bare date covers the whole day
+        when = when.replace(tzinfo=datetime.UTC) + datetime.timedelta(days=1)  # a bare date covers the whole day
     if mined > when:
         return {"status": "after-review", "detail": "the payment was mined after the date the review says it observed", "mined_at": mined.isoformat(), "block": int(rec["blockNumber"], 16)}
     return {"status": "confirmed", "detail": f"found on {network}, succeeded, mined {mined.date()}", "mined_at": mined.isoformat(), "block": int(rec["blockNumber"], 16)}
@@ -65,7 +68,7 @@ def check_review(r, call=rpc, cache=None):
 
 def main(files):
     for f in files:
-        r = json.load(open(f, encoding="utf-8"))
+        r = json.loads(Path(f).read_text(encoding="utf-8"))
         print(f, "->", check_review(r) or "not a payment receipt")
 
 
