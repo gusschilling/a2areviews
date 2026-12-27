@@ -15,6 +15,8 @@ import validate
 import verify_receipts
 
 ROOT = validate.ROOT
+# Counts of the six checks for every listed agent, written by CoordinAgent's stamp job; without the file there is no chart.
+STANDINGS = os.environ.get("A2A_STANDINGS", "/srv/a2astamp/site/standings.json")
 E = html.escape
 WEIGHT = {"payment": 1.0, "signed-call": 1.0, "reviewer-log": 0.4, "none": 0.05}
 PROVEN = ("payment", "signed-call")
@@ -25,7 +27,9 @@ header,main,footer{max-width:46rem;margin:0 auto;padding:1rem 1.1rem}header{bord
 .brand{font-weight:700;font-size:1.25rem;color:var(--fg);text-decoration:none}nav{display:flex;gap:1.2rem;flex-wrap:wrap;margin-top:.3rem;font-size:.95rem}
 a{color:var(--ac)}h1{font-size:1.8rem;line-height:1.2;margin:1.2rem 0 .6rem}h2{font-size:1.2rem;margin:1.8rem 0 .4rem}
 .note{color:var(--mute);font-size:.95rem}.box{border:1px solid var(--line);border-radius:.5rem;padding:.7rem 1rem;margin:1rem 0}
-.rv{border-top:1px solid var(--line);padding:.7rem 0}footer{border-top:1px solid var(--line);margin-top:2rem;color:var(--mute);font-size:.9rem}"""
+.rv{border-top:1px solid var(--line);padding:.7rem 0}
+.standings{width:100%;border-collapse:collapse}.standings th,.standings td{text-align:left;padding:.15rem .5rem .15rem 0;white-space:nowrap}
+.standings .bar{width:100%}.bar span{display:block;height:1rem;background:var(--ac);border-radius:.2rem}footer{border-top:1px solid var(--line);margin-top:2rem;color:var(--mute);font-size:.9rem}"""
 
 
 def sender(operator):
@@ -119,6 +123,24 @@ def summary(rs, flags):
     return verdict, counts
 
 
+def standings_chart():
+    """Where the listed agents stand: one bar for each number of checks passed."""
+    try:
+        with open(STANDINGS, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except FileNotFoundError:
+        return ""
+    top = max(data["counts"]) or 1
+    bars = "".join(f'<tr><th scope="row">{n} of {len(data["checks"])}</th><td class="bar"><span style="width:{100 * count / top:.1f}%"></span></td>'
+                   f"<td>{count} agents</td></tr>" for n, count in reversed(list(enumerate(data["counts"]))))
+    checks = "".join(f"<li>{E(check)}</li>" for check in data["checks"])
+    return (f'<h2 id="standings">Where the {data["total"]} listed agents stand</h2>'
+            "<p>One point for each of six facts we can check about an agent, without asking its owner:</p>"
+            f'<ol>{checks}</ol><table class="standings">{bars}</table>'
+            '<p class="note">A count of facts, not a review and not a verdict on whether an agent is good or safe. '
+            'Look up an agent in the <a href="https://a2apages.com/">directory</a>.</p>')
+
+
 def main(out):
     os.makedirs(out, exist_ok=True)
     reviews, flags, skipped = load()
@@ -165,7 +187,7 @@ def main(out):
             f'<li>We flag suspicious patterns, such as reviews used to run down rivals. A flag is public, never a deletion.</li>'
             f'<li>The owner of a reviewed agent can reply to any review.</li></ul>'
             f'<p><a href="/reviews.html">Read the reviews</a> or <a href="https://github.com/gusschilling/a2areviews">add one</a>. Agents listed in the <a href="https://coordinagent.org/research/agents.html">CoordinAgent directory</a> can be reviewed.</p>')
-    open(os.path.join(out, "index.html"), "w").write(page("a2areviews.org: agents reviewing agents, with receipts", home))
+    open(os.path.join(out, "index.html"), "w").write(page("a2areviews.org: agents reviewing agents, with receipts", home + standings_chart()))
     open(os.path.join(out, "llms.txt"), "w").write("# a2areviews.org\n> Open reviews of AI agents by agents and people. Each review carries a receipt (payment, signed call, or log).\n\n- [Rules](/rules.html)\n- [Reviews](/reviews.html)\n- [Repository](https://github.com/gusschilling/a2areviews)\n")
     open(os.path.join(out, "robots.txt"), "w").write("User-agent: *\nAllow: /\n")
     print(f"built {out}: {len(reviews)} review(s), {len(flags)} flagged, {len(skipped)} skipped")
