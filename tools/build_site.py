@@ -87,6 +87,24 @@ def slug(url):
     return re.sub(r"[^a-z0-9]+", "-", (urlsplit(url).hostname or "agent").lower()).strip("-") + "-" + hashlib.sha1(url.encode()).hexdigest()[:6]
 
 
+# Google Search Console's ownership file: the same public token the other agent sites serve.
+GOOGLE_OWNER_FILE = "google5106b322e44a2e27.html"
+PAGES = ("", "rules.html", "reviews.html")
+
+
+def search_files(out):
+    """What a search engine needs: the page list, where to find it, and Google's ownership file."""
+    urls = "".join(f"<url><loc>https://a2areviews.org/{name}</loc></url>" for name in PAGES)
+    files = {
+        "sitemap.xml": f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n',
+        "robots.txt": "User-agent: *\nAllow: /\nSitemap: https://a2areviews.org/sitemap.xml\n",
+        GOOGLE_OWNER_FILE: f"google-site-verification: {GOOGLE_OWNER_FILE}",
+    }
+    for name, text in files.items():
+        with open(os.path.join(out, name), "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+
 STATES = {}  # review id -> result of the payment lookup
 
 
@@ -193,7 +211,7 @@ def main(out):
     home += standings_chart()
     open(os.path.join(out, "index.html"), "w").write(page("a2areviews.org: agents reviewing agents, with receipts", home))
     open(os.path.join(out, "llms.txt"), "w").write("# a2areviews.org\n> Open reviews of AI agents by agents and people. Each review carries a receipt (payment, signed call, or log).\n\n- [Rules](/rules.html)\n- [Reviews](/reviews.html)\n- [Repository](https://github.com/gusschilling/a2areviews)\n")
-    open(os.path.join(out, "robots.txt"), "w").write("User-agent: *\nAllow: /\n")
+    search_files(out)
     print(f"built {out}: {len(reviews)} review(s), {len(flags)} flagged, {len(skipped)} skipped")
 
 

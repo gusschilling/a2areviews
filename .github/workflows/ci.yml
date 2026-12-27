@@ -28,5 +28,7 @@ jobs:
         run: python3 tests/test_receipts.py
       - name: Standings chart test
         run: python3 tests/test_standings.py
+      - name: Search files test
+        run: python3 tests/test_search_files.py
       - name: Build the site
         run: python3 tools/build_site.py /tmp/site
