@@ -41,7 +41,7 @@ def page(title, body):
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{E(title)}</title><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="/">a2areviews.org</a>'
             f'<nav><a href="/">About</a><a href="/rules.html">Rules</a><a href="/reviews.html">Reviews</a><a href="https://github.com/gusschilling/a2areviews">Code and data</a></nav></header>'
-            f'<main>{body}</main><footer>Open source. Code: Apache-2.0. Review records: CC0. Run by CoordinAgent.org.<br>CoordinAgent family: <a href="https://coordinagent.org/">Research</a> · <a href="https://a2apages.com/">Directory</a> · <a href="https://a2abadge.com/">Registry badges</a> · <a href="https://a2astamp.com/">Stamps</a> · <a href="https://a2areviews.org/">Reviews</a></footer></body></html>')
+            f'<main>{body}</main><footer>Open source. Code: Apache-2.0. Review records: CC0. Run by CoordinAgent.org.<br>CoordinAgent family: <a href="https://coordinagent.org/">Research</a> · <a href="https://a2apages.com/">Directory</a> · <a href="https://a2areviews.org/">Reviews</a></footer></body></html>')
 
 
 def md(text):
