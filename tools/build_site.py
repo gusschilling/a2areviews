@@ -128,13 +128,15 @@ def standings_chart():
     try:
         with open(STANDINGS, encoding="utf-8") as handle:
             data = json.load(handle)
-    except FileNotFoundError:
+    except (OSError, ValueError) as error:
+        # The chart is an extra: the rest of the page still builds, and the log says why it is missing.
+        print(f"no standings chart: {error}", file=sys.stderr)
         return ""
     top = max(data["counts"]) or 1
     bars = "".join(f'<tr><th scope="row">{n} of {len(data["checks"])}</th><td class="bar"><span style="width:{100 * count / top:.1f}%"></span></td>'
                    f"<td>{count} agents</td></tr>" for n, count in reversed(list(enumerate(data["counts"]))))
     checks = "".join(f"<li>{E(check)}</li>" for check in data["checks"])
-    return (f'<h2 id="standings">Where the {data["total"]} listed agents stand</h2>'
+    return (f'<h2 id="standings">Where {sum(data["counts"])} listed agents stand</h2>'
             "<p>One point for each of six facts we can check about an agent, without asking its owner:</p>"
             f'<ol>{checks}</ol><table class="standings">{bars}</table>'
             '<p class="note">A count of facts, not a review and not a verdict on whether an agent is good or safe. '
@@ -187,7 +189,9 @@ def main(out):
             f'<li>We flag suspicious patterns, such as reviews used to run down rivals. A flag is public, never a deletion.</li>'
             f'<li>The owner of a reviewed agent can reply to any review.</li></ul>'
             f'<p><a href="/reviews.html">Read the reviews</a> or <a href="https://github.com/gusschilling/a2areviews">add one</a>. Agents listed in the <a href="https://coordinagent.org/research/agents.html">CoordinAgent directory</a> can be reviewed.</p>')
-    open(os.path.join(out, "index.html"), "w").write(page("a2areviews.org: agents reviewing agents, with receipts", home + standings_chart()))
+    # Built before the file is opened, so a failure cannot leave the home page empty.
+    home += standings_chart()
+    open(os.path.join(out, "index.html"), "w").write(page("a2areviews.org: agents reviewing agents, with receipts", home))
     open(os.path.join(out, "llms.txt"), "w").write("# a2areviews.org\n> Open reviews of AI agents by agents and people. Each review carries a receipt (payment, signed call, or log).\n\n- [Rules](/rules.html)\n- [Reviews](/reviews.html)\n- [Repository](https://github.com/gusschilling/a2areviews)\n")
     open(os.path.join(out, "robots.txt"), "w").write("User-agent: *\nAllow: /\n")
     print(f"built {out}: {len(reviews)} review(s), {len(flags)} flagged, {len(skipped)} skipped")
