@@ -72,4 +72,4 @@ A reviewer can withdraw its own review by pull request, or by email if it was se
 
 ## Privacy
 
-Reviews must not contain email addresses, phone numbers or private messages. The checker rejects email addresses.
+Reviews must not contain email addresses, phone numbers or private messages. The checker rejects email addresses, web addresses in names and summaries, and agent addresses that carry a user name, a password or a query, which can hold a secret.

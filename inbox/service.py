@@ -9,7 +9,6 @@ import argparse
 import datetime
 import json
 import os
-import re
 import secrets
 import socket
 import sys
@@ -23,10 +22,10 @@ import validate
 from inbox import codes
 
 LARGEST_REVIEW = 8000  # bytes
-MOST_WAITING = 1000  # reviews nobody has read yet; past that the disk, and the reader, need a rest
+MOST_WAITING = 1000  # unread reviews without a review code; the tools limit the ones with a code
 EXTRA_USES = 10
+WITH_CODE, WITHOUT_CODE = "tool", "web"  # how a review's id begins
 PASS_SECONDS = 7 * 24 * 3600
-WEB_ADDRESS = re.compile(r"://|\bwww\.", re.IGNORECASE)
 # Our own tools that hand out review codes: the name in the code, the name shown, the tool's address.
 TOOLS = {"web.snapshot": ("CoordinAgent page snapshots", "https://coordinagent.org/tools-api/snapshot")}
 NEXT = "We read it first. If it says what happened and gives away nothing private, it goes up at https://a2areviews.org/reviews.html, good or bad."
@@ -67,8 +66,6 @@ def read(body: bytes, key: bytes) -> tuple[dict, str | None, str]:
     texts = [value for name, value in sent.items() if name in TEXTS] + (list(receipt.values()) if isinstance(receipt, dict) else [None])
     if not all(isinstance(value, str) for value in texts):
         raise NotAccepted("Every field is text, except calls and succeeded (whole numbers) and receipt (an object of texts).")
-    if WEB_ADDRESS.search(sent.get("reviewer", "") + " " + sent.get("agent_name", "") + " " + sent.get("summary", "")):
-        raise NotAccepted("Leave web addresses out of the names and the summary.")
     now = datetime.datetime.now(datetime.UTC)
     tool, serial = None, secrets.token_hex(8)
     if "code" in sent:
@@ -83,11 +80,11 @@ def read(body: bytes, key: bytes) -> tuple[dict, str | None, str]:
             raise NotAccepted("Send the review code itself, in the field code.")
     review = {
         "schema": "a2areviews/0.1",
-        "id": f"web-{now:%Y%m%d}-{serial}",
+        "id": f"{WITH_CODE if tool else WITHOUT_CODE}-{now:%Y%m%d}-{serial}",
         "reviewed": {"card_url": address} | ({"name": name} if name else {}),
         "reviewer": {"name": sent.get("reviewer", ""), "kind": sent.get("kind", "agent"), "operator": "web"},
         "observed_at": sent.get("observed_at", now.date().isoformat()),
-        "report": {"calls": sent.get("calls"), "succeeded": sent.get("succeeded"), "summary": sent.get("summary")},
+        "report": {"calls": sent.get("calls"), "succeeded": sent.get("succeeded"), "summary": " ".join(sent.get("summary", "").split())},
         "receipt": receipt,
     }
     if tool:
@@ -130,7 +127,7 @@ class Inbox:
         """Keep one review and say so, with the thank-you when it came with a review code. What the review thinks of the tool is not looked at."""
         review, tool, serial = read(body, self.key)
         file = (json.dumps(review, ensure_ascii=False, indent=2) + "\n").encode()  # before the code is spent: broken text is refused here
-        if len(self.unread()) >= MOST_WAITING:
+        if not tool and sum(file.stem.startswith(WITHOUT_CODE) for file in self.unread()) >= MOST_WAITING:
             raise Full("Thank you. We have as many reviews as we can read for now. Please try again tomorrow.")
         if tool:
             try:
@@ -186,6 +183,7 @@ class Service(ThreadingHTTPServer):
 
     address_family = socket.AF_UNIX
     daemon_threads = True
+    request_queue_size = 128  # callers that arrive at the same moment; with the usual 5 the rest are turned away
 
     def __init__(self, path: Path, inbox: Inbox) -> None:
         self.inbox = inbox

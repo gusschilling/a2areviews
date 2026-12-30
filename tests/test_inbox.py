@@ -102,10 +102,27 @@ class InboxTest(unittest.TestCase):
                 self.assertEqual(self.send(wrong)[0], 400)
         self.assertEqual(self.waiting(), [])
 
-    def test_a_full_inbox_says_so_and_does_not_spend_the_code(self):
-        with mock.patch.object(service, "MOST_WAITING", 0):
-            self.assertEqual(self.send(TOLD | {"code": code()})[0], 503)
-        self.assertEqual(self.send(TOLD | {"code": code()})[0], 200)
+    def test_nothing_private_gets_through(self):
+        agent = TOLD | {"agent": "https://example.com/card.json"}
+        payment = {"kind": "payment", "network": "base", "tx_hash": "0x" + "0" * 64}
+        self.assertEqual(self.send(agent | {"receipt": payment})[0], 200)
+        for wrong in ({"agent_name": "someone@example.com"}, {"agent_name": "www.example.com"}, {"agent_name": "n" * 101}, {"reviewer": "n" * 101},
+                      {"agent": "https://user:secret@example.com/card"}, {"agent": "https://example.com/card?api_key=secret"}, {"agent": "https://example.com/#secret"},
+                      {"receipt": {"kind": "none", "note": "secret"}}, {"receipt": payment | {"note": "secret"}}, {"receipt": payment | {"network": "n" * 41}},
+                      {"receipt": payment | {"network": "someone@example.com"}}, {"receipt": {"kind": "reviewer-log", "log_url": "https://example.com/log?token=secret"}},
+                      {"receipt": {"kind": "signed-call", "signer_card_url": "https://example.com/card.json", "signed_text": "to someone@example.com", "signature": "s"}},
+                      {"calls": 10**12, "succeeded": 0}, {"summary": "short" + "\n" * 50}):
+            with self.subTest(wrong):
+                self.assertEqual(self.send(agent | wrong)[0], 400)
+        self.assertEqual(len(self.waiting()), 1)
+
+    def test_junk_cannot_shut_out_a_review_with_a_code(self):
+        without = TOLD | {"agent": "https://example.com/card.json"}
+        with mock.patch.object(service, "MOST_WAITING", 1):
+            self.assertEqual(self.send(TOLD | {"code": code(serial="0" * 16)})[0], 200)
+            self.assertEqual(self.send(without)[0], 200)
+            self.assertEqual(self.send(without)[0], 503)
+            self.assertEqual(self.send(TOLD | {"code": code()})[0], 200)
 
 
 if __name__ == "__main__":
