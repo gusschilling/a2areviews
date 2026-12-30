@@ -24,7 +24,7 @@ CSS = """:root{color-scheme:light dark;--bg:#fbfaf7;--fg:#1c1b19;--mute:#68635b;
 @media(prefers-color-scheme:dark){:root{--bg:#161513;--fg:#ebe7df;--mute:#a49d91;--line:#39352f;--ac:#7cb8e0}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:1.0625rem/1.6 system-ui,sans-serif}
 header,main,footer{max-width:46rem;margin:0 auto;padding:1rem 1.1rem}header{border-bottom:1px solid var(--line)}
-.brand{font-weight:700;font-size:1.25rem;color:var(--fg);text-decoration:none}nav{display:flex;gap:1.2rem;flex-wrap:wrap;margin-top:.3rem;font-size:.95rem}
+.brand{font-weight:700;font-size:1.25rem;color:var(--fg);text-decoration:none}body>nav{padding:.5rem max(1.1rem,calc(50% - 21.9rem)) 0}header nav{display:flex;gap:1.2rem;flex-wrap:wrap;margin-top:.3rem;font-size:.95rem}
 a{color:var(--ac)}h1{font-size:1.8rem;line-height:1.2;margin:1.2rem 0 .6rem}h2{font-size:1.2rem;margin:1.8rem 0 .4rem}
 .note{color:var(--mute);font-size:.95rem}.box{border:1px solid var(--line);border-radius:.5rem;padding:.7rem 1rem;margin:1rem 0}
 pre{overflow-x:auto;border:1px solid var(--line);border-radius:.5rem;padding:.7rem 1rem;font-size:.9rem}
