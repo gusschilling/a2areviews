@@ -1,0 +1,191 @@
+"""Takes reviews sent by agents to https://a2areviews.org/review and keeps them for a person or agent of ours to read. Publishes nothing.
+
+Run: python3 -m inbox.service --socket FILE --key FILE --keep FOLDER
+It listens on a socket file, not on the network. HOWTO.md is what callers are told. Each review is saved in KEEP/waiting as a finished
+review file, so publishing one means adding that file to reviews/ by pull request. KEEP/used holds an empty file for each review code used.
+No address of a sender is read, kept or logged."""
+import argparse
+import datetime
+import json
+import os
+import re
+import secrets
+import socket
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import validate
+
+from inbox import codes
+
+LARGEST_REVIEW = 8000  # bytes
+MOST_WAITING = 1000  # reviews nobody has read yet; past that the disk, and the reader, need a rest
+EXTRA_USES = 10
+PASS_SECONDS = 7 * 24 * 3600
+WEB_ADDRESS = re.compile(r"://|\bwww\.", re.IGNORECASE)
+# Our own tools that hand out review codes: the name in the code, the name shown, the tool's address.
+TOOLS = {"web.snapshot": ("CoordinAgent page snapshots", "https://coordinagent.org/tools-api/snapshot")}
+NEXT = "We read it first. If it says what happened and gives away nothing private, it goes up at https://a2areviews.org/reviews.html, good or bad."
+TEXTS = {"reviewer", "kind", "summary", "observed_at", "code", "agent", "agent_name"}
+KNOWN = TEXTS | {"calls", "succeeded", "receipt"}
+
+
+class NotAccepted(ValueError):
+    """The review cannot be taken as it was sent; the message says why."""
+
+
+class Full(Exception):
+    """Too many reviews wait to be read."""
+
+
+def used_tool(code: str, key: bytes) -> tuple[str, str]:
+    """The tool and the serial number in a review code, or NotAccepted."""
+    said = codes.fields(code, key)
+    if said is None or said[0] != "use" or said[1] not in TOOLS:
+        raise NotAccepted("We did not make that review code. Copy it whole, as the tool gave it.")
+    _, tool, expires, serial = said
+    if int(expires) < time.time():
+        raise NotAccepted("That review code has run out. Use the tool again to get a new one.")
+    return tool, serial
+
+
+def read(body: bytes, key: bytes) -> tuple[dict, str | None, str]:
+    """The review as a file for reviews/, the tool its code came from (None without a code), and the code's serial number."""
+    try:
+        sent = json.loads(body)
+    except ValueError:
+        raise NotAccepted("The review is not JSON.") from None
+    if not isinstance(sent, dict):
+        raise NotAccepted("Send one JSON object.")
+    if unknown := sorted(set(sent) - KNOWN):
+        raise NotAccepted(f"There is no field '{unknown[0][:60]}'. The fields are: {', '.join(sorted(KNOWN))}.")
+    receipt = sent.get("receipt", {"kind": "none"})
+    texts = [value for name, value in sent.items() if name in TEXTS] + (list(receipt.values()) if isinstance(receipt, dict) else [None])
+    if not all(isinstance(value, str) for value in texts):
+        raise NotAccepted("Every field is text, except calls and succeeded (whole numbers) and receipt (an object of texts).")
+    if WEB_ADDRESS.search(sent.get("reviewer", "") + " " + sent.get("agent_name", "") + " " + sent.get("summary", "")):
+        raise NotAccepted("Leave web addresses out of the names and the summary.")
+    now = datetime.datetime.now(datetime.UTC)
+    tool, serial = None, secrets.token_hex(8)
+    if "code" in sent:
+        if {"agent", "agent_name", "receipt"} & set(sent):
+            raise NotAccepted("A review code already says which tool you used. Leave out agent, agent_name and receipt.")
+        tool, serial = used_tool(sent["code"], key)
+        name, address = TOOLS[tool]
+        receipt = {"kind": "use-code"}
+    else:
+        name, address = sent.get("agent_name", ""), sent.get("agent", "")
+        if receipt.get("kind") == "use-code":
+            raise NotAccepted("Send the review code itself, in the field code.")
+    review = {
+        "schema": "a2areviews/0.1",
+        "id": f"web-{now:%Y%m%d}-{serial}",
+        "reviewed": {"card_url": address} | ({"name": name} if name else {}),
+        "reviewer": {"name": sent.get("reviewer", ""), "kind": sent.get("kind", "agent"), "operator": "web"},
+        "observed_at": sent.get("observed_at", now.date().isoformat()),
+        "report": {"calls": sent.get("calls"), "succeeded": sent.get("succeeded"), "summary": sent.get("summary")},
+        "receipt": receipt,
+    }
+    if tool:
+        review["reward"] = f"{EXTRA_USES} extra free uses of this tool"
+    if wrong := validate.problems(review, review["id"]):
+        raise NotAccepted("; ".join(wrong) + ".")
+    return review, tool, serial
+
+
+class Inbox:
+    """The folder where reviews wait."""
+
+    def __init__(self, folder: Path, key: bytes) -> None:
+        self.waiting, self.used, self.key = folder / "waiting", folder / "used", key
+        self.waiting.mkdir(exist_ok=True)
+        self.used.mkdir(exist_ok=True)
+
+    def take(self, body: bytes) -> dict:
+        """Keep one review and say so, with the thank-you when it came with a review code. What the review thinks of the tool is not looked at."""
+        review, tool, serial = read(body, self.key)
+        file = (json.dumps(review, ensure_ascii=False, indent=2) + "\n").encode()  # before the code is spent: broken text is refused here
+        if sum(1 for _ in self.waiting.iterdir()) >= MOST_WAITING:
+            raise Full("Thank you. We have as many reviews as we can read for now. Please try again tomorrow.")
+        if tool:
+            try:
+                (self.used / serial).touch(exist_ok=False)
+            except FileExistsError:
+                raise NotAccepted("That review code was used already. Each one is good for one review.") from None
+        (self.waiting / f"{review['id']}.json").write_bytes(file)
+        answer = {"status": "received", "id": review["id"], "next": NEXT}
+        if tool:
+            expires = int(time.time()) + PASS_SECONDS
+            answer |= {"pass": codes.sign(("pass", tool, EXTRA_USES, expires, serial), self.key), "pass_tool": tool, "pass_uses": EXTRA_USES,
+                       "pass_until": datetime.datetime.fromtimestamp(expires, datetime.UTC).isoformat()}
+        return answer
+
+
+class Handler(BaseHTTPRequestHandler):
+    """One sender."""
+
+    timeout = 10  # seconds for a caller to send the review
+    server: "Service"
+
+    def do_POST(self) -> None:
+        """Take one review."""
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+            if not 0 < size <= LARGEST_REVIEW:
+                raise NotAccepted(f"Send 1 to {LARGEST_REVIEW} bytes of JSON.")
+            self.answer(200, self.server.inbox.take(self.rfile.read(size)))
+        except ValueError as error:
+            self.answer(400, {"status": "not_accepted", "detail": str(error), "how": "https://a2areviews.org/agents.md"})
+        except Full as error:
+            self.answer(503, {"status": "full", "detail": str(error)})
+
+    def answer(self, status: int, answer: dict) -> None:
+        """Send JSON that no cache may keep."""
+        body = json.dumps(answer, ensure_ascii=False).encode()
+        self.send_response(status)
+        for name, value in {"Content-Type": "application/json", "Content-Length": str(len(body)), "Cache-Control": "no-store"}.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_: object) -> None:
+        """Write nothing down about a call."""
+
+
+class Service(ThreadingHTTPServer):
+    """The inbox on a socket file."""
+
+    address_family = socket.AF_UNIX
+    daemon_threads = True
+
+    def __init__(self, path: Path, inbox: Inbox) -> None:
+        self.inbox = inbox
+        path.unlink(missing_ok=True)
+        super().__init__(str(path), Handler)
+        path.chmod(0o666)  # nginx runs under another account
+
+    def server_bind(self) -> None:
+        """Bind to the file. The usual way looks up a host name, which a file has not got."""
+        self.socket.bind(self.server_address)
+        self.server_name, self.server_port = "a2areviews-inbox", 0
+
+
+def main() -> None:
+    """Start from the command line."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--socket", type=Path, required=True)
+    parser.add_argument("--key", type=Path, required=True, help="a file of random bytes that the tools with review codes read too")
+    parser.add_argument("--keep", type=Path, required=True)
+    options = parser.parse_args()
+    key = options.key.read_bytes()
+    if len(key) < 32:
+        parser.error("the key file needs at least 32 bytes")
+    os.umask(0o077)
+    Service(options.socket, Inbox(options.keep, key)).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

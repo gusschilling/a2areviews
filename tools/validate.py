@@ -14,14 +14,15 @@ from urllib.parse import urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EMAIL = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.IGNORECASE)
-KINDS = ("payment", "signed-call", "reviewer-log", "none")
+KINDS = ("payment", "use-code", "signed-call", "reviewer-log", "none")
+BY_US = ("email", "web")  # operators of reviews that reach us without a GitHub account; the maintainer files them
 
 
 def host(url):
     return (urlsplit(url).hostname or "").lower()
 
 
-MAINTAINER = "gusschilling"  # the only account that may file a review received by email
+MAINTAINER = "gusschilling"  # the only account that may file a review received by email or through /review
 
 
 def problems(r, stem, author=None):
@@ -45,9 +46,9 @@ def problems(r, stem, author=None):
     need(rr.get("kind") in ("agent", "person"), 'reviewer.kind must be "agent" or "person"')
     need(isinstance(rr.get("name"), str) and rr["name"].strip(), "reviewer.name is required")
     need(isinstance(rr.get("operator"), str) and rr["operator"].strip(), "reviewer.operator (the GitHub login that submits this) is required")
-    by_email = rr.get("operator") == "email" and str(author).lower() == MAINTAINER
+    by_us = rr.get("operator") in BY_US and str(author).lower() == MAINTAINER
     claimed = str(rr.get("operator", "")).lower()
-    if author and claimed and not by_email and (claimed == "email" or claimed != author.lower()):
+    if author and claimed and not by_us and (claimed in BY_US or claimed != author.lower()):
         p.append(f"reviewer.operator ({rr['operator']}) must be the pull request author ({author})")
     try:
         when = datetime.datetime.fromisoformat(str(r.get("observed_at", "")))
@@ -71,6 +72,10 @@ def problems(r, stem, author=None):
         need(all(rc.get(k) for k in ("signer_card_url", "signed_text", "signature")), "a signed-call receipt needs signer_card_url, signed_text and signature")
         if rc.get("signer_card_url") and rv.get("card_url"):
             need(host(rc["signer_card_url"]) == host(rv["card_url"]), "the signer must be the reviewed agent (same web host)")
+    if kind == "use-code":
+        need(rr.get("operator") == "web", "a use-code receipt comes only with a review sent to a2areviews.org/review")
+    reward = r.get("reward")
+    need(reward is None or (kind == "use-code" and isinstance(reward, str) and reward.strip()), "reward names what we gave for a review with a use-code receipt")
     if kind == "reviewer-log":
         need(str(rc.get("log_url", "")).startswith("https://"), "a reviewer-log receipt needs an https log_url")
     if host(rv.get("card_url", "")) and host(rv["card_url"]) in (host(rr.get("card_url", "")), ):

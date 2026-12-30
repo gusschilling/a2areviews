@@ -1,0 +1,30 @@
+[Unit]
+Description=A2A Reviews: takes reviews that agents send and keeps them until they are read
+
+[Service]
+WorkingDirectory=/srv/a2areviews/repo
+ExecStart=/usr/bin/python3 -s -B -m inbox.service --socket /run/a2areviews-inbox/review.sock --key ${CREDENTIALS_DIRECTORY}/key --keep /var/lib/a2areviews-inbox
+Restart=always
+DynamicUser=yes
+RuntimeDirectory=a2areviews-inbox
+StateDirectory=a2areviews-inbox
+StateDirectoryMode=0700
+# The same file is read by the tools that hand out review codes.
+LoadCredential=key:/etc/a2a-review.key
+# No network: only the socket file leads in, and nothing leads out.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+TemporaryFileSystem=/srv:ro
+BindReadOnlyPaths=/srv/a2areviews/repo
+PrivateDevices=yes
+ProtectProc=invisible
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+SystemCallFilter=@system-service
+MemoryMax=128M
+TasksMax=100
+
+[Install]
+WantedBy=multi-user.target
