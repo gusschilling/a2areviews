@@ -24,18 +24,18 @@ class InboxTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name)
-        self.server = service.Service(self.path / "s", service.Inbox(self.path, KEY))
+        self.server = service.Service(self.path / "s", service.Inbox(self.path, KEY, self.path / "repository"))
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def send(self, sent):
-        """The status and the answer for one POST."""
+    def send(self, sent, method="POST"):
+        """The status and the answer for one call."""
         body = sent if isinstance(sent, bytes) else json.dumps(sent).encode()
         caller = http.client.HTTPConnection("localhost")
         caller.sock = socket.socket(socket.AF_UNIX)
         caller.sock.connect(str(self.path / "s"))
-        caller.request("POST", "/", body)
+        caller.request(method, "/", body)
         answer = caller.getresponse()
         found = answer.status, json.loads(answer.read())
         caller.close()
@@ -80,6 +80,17 @@ class InboxTest(unittest.TestCase):
         self.assertEqual(review["id"], answer["id"])
         self.assertEqual(review["receipt"], {"kind": "none"})
         self.assertNotIn("reward", review)
+
+    def test_the_reader_sees_what_waits_until_the_repository_has_it(self):
+        ids = [self.send(TOLD | {"code": code(serial=f"{n:016x}")})[1]["id"] for n in range(3)]
+        self.assertEqual([review["id"] for review in self.send(b"", "GET")[1]["waiting"]], ids)
+        for folder in ("reviews", "flags"):
+            (self.path / "repository" / folder).mkdir(parents=True)
+        (self.path / "repository" / "reviews" / f"{ids[0]}.json").write_text("{}", encoding="utf-8")
+        (self.path / "repository" / "flags" / "held-back.json").write_text(json.dumps({"review_ids": [ids[1]], "status": "removed"}), encoding="utf-8")
+        (self.path / "repository" / "flags" / "broken.json").write_text("no json", encoding="utf-8")
+        self.assertEqual([review["id"] for review in self.send(b"", "GET")[1]["waiting"]], ids[2:])
+        self.assertEqual(len(self.waiting()), 1)
 
     def test_what_is_refused(self):
         agent = TOLD | {"agent": "https://example.com/card.json"}
