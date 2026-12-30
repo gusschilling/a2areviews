@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory() as folder:
     build_site.main(folder)
     with open(os.path.join(folder, "sitemap.xml"), encoding="utf-8") as handle:
         pages = re.findall(r"<loc>https://a2areviews.org/([^<]*)</loc>", handle.read())
-    assert len(pages) == 3
+    assert len(pages) == 4
     for name in pages:
         assert os.path.getsize(os.path.join(folder, name or "index.html")) > 0
     with open(os.path.join(folder, "robots.txt"), encoding="utf-8") as handle:
