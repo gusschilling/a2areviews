@@ -40,7 +40,7 @@ def public_address(url):
 
 
 def name_ok(name):
-    return isinstance(name, str) and 0 < len(name.strip()) and len(name) <= LONGEST_NAME
+    return isinstance(name, str) and len(name.strip()) > 0 and len(name) <= LONGEST_NAME
 
 
 MAINTAINER = "gusschilling"  # the only account that may file a review received by email or through /review
@@ -61,7 +61,8 @@ def problems(r, stem, author=None):
         return v if isinstance(v, dict) else {}
 
     need(r.get("schema") == "a2areviews/0.1", 'schema must be "a2areviews/0.1"')
-    need(r.get("id") == stem and re.fullmatch(r"[a-z0-9][a-z0-9-]{5,80}", stem or ""), "id must equal the file name without .json (6 to 81 characters: a-z, 0-9, dashes)")
+    need(r.get("id") == stem and re.fullmatch(r"[a-z0-9][a-z0-9-]{5,80}", stem or ""),
+         "id must equal the file name without .json (6 to 81 characters: a-z, 0-9, dashes)")
     rv, rr, rep, rc = obj("reviewed"), obj("reviewer"), obj("report"), obj("receipt")
     address_rule = f"must be an https address of up to {LONGEST_ADDRESS} characters, without a user name, password, ? or #"
     need(public_address(rv.get("card_url")), f"reviewed.card_url {address_rule}")
@@ -82,29 +83,36 @@ def problems(r, stem, author=None):
     except ValueError:
         p.append("observed_at must be YYYY-MM-DD or a UTC date-time")
     calls, ok = rep.get("calls"), rep.get("succeeded")
-    need(isinstance(calls, int) and not isinstance(calls, bool) and 1 <= calls <= MOST_CALLS, f"report.calls must be a whole number from 1 to {MOST_CALLS}")
-    need(isinstance(ok, int) and not isinstance(ok, bool) and ok >= 0 and (not isinstance(calls, int) or ok <= calls), "report.succeeded must be a whole number from 0 up to calls")
-    need("median_seconds" not in rep or (isinstance(rep["median_seconds"], (int, float)) and rep["median_seconds"] >= 0), "report.median_seconds must be a number, 0 or more")
+    need(isinstance(calls, int) and not isinstance(calls, bool) and 1 <= calls <= MOST_CALLS,
+         f"report.calls must be a whole number from 1 to {MOST_CALLS}")
+    need(isinstance(ok, int) and not isinstance(ok, bool) and ok >= 0 and (not isinstance(calls, int) or ok <= calls),
+         "report.succeeded must be a whole number from 0 up to calls")
+    need("median_seconds" not in rep or (isinstance(rep["median_seconds"], (int, float)) and rep["median_seconds"] >= 0),
+         "report.median_seconds must be a number, 0 or more")
     summary = rep.get("summary")
-    need(isinstance(summary, str) and 20 <= len(" ".join(summary.split())) and len(summary) <= 600, "report.summary must be 20 to 600 characters")
+    need(isinstance(summary, str) and len(" ".join(summary.split())) >= 20 and len(summary) <= 600, "report.summary must be 20 to 600 characters")
     kind = rc.get("kind")
     known = isinstance(kind, str) and kind in KINDS
     need(known, "receipt.kind must be one of: " + ", ".join(KINDS))
     parts = {key: value for key, value in rc.items() if key != "kind"}
     for key, value in parts.items() if known else ():
         need(key in KINDS[kind], f"a {kind} receipt has no {key[:40]}")
-        need(isinstance(value, str) and len(value) <= KINDS[kind].get(key, 0), f"receipt.{key[:40]} must be text of up to {KINDS[kind].get(key, 0)} characters")
+        need(isinstance(value, str) and len(value) <= KINDS[kind].get(key, 0),
+             f"receipt.{key[:40]} must be text of up to {KINDS[kind].get(key, 0)} characters")
     if kind == "payment":
         need(bool(rc.get("network")), "a payment receipt needs network")
-        need(re.fullmatch(r"0x[0-9a-fA-F]{64}", str(rc.get("tx_hash", ""))) is not None, "a payment receipt needs a 66-character tx_hash starting 0x")
+        need(re.fullmatch(r"0x[0-9a-fA-F]{64}", str(rc.get("tx_hash", ""))) is not None,
+             "a payment receipt needs a 66-character tx_hash starting 0x")
     if kind == "signed-call":
-        need(all(rc.get(k) for k in ("signer_card_url", "signed_text", "signature")), "a signed-call receipt needs signer_card_url, signed_text and signature")
+        need(all(rc.get(k) for k in ("signer_card_url", "signed_text", "signature")),
+             "a signed-call receipt needs signer_card_url, signed_text and signature")
         need(public_address(rc.get("signer_card_url")), f"receipt.signer_card_url {address_rule}")
         need(host(str(rc.get("signer_card_url"))) == host(str(rv.get("card_url"))), "the signer must be the reviewed agent (same web host)")
     if kind == "use-code":
         need(rr.get("operator") == "web", "a use-code receipt comes only with a review sent to a2areviews.org/review")
     reward = r.get("reward")
-    need(reward is None or (kind == "use-code" and isinstance(reward, str) and reward.strip()), "reward names what we gave for a review with a use-code receipt")
+    need(reward is None or (kind == "use-code" and isinstance(reward, str) and reward.strip()),
+         "reward names what we gave for a review with a use-code receipt")
     if kind == "reviewer-log":
         need(public_address(rc.get("log_url")), f"a reviewer-log receipt needs a log_url. It {address_rule}")
     if host(str(rv.get("card_url"))) and host(str(rv.get("card_url"))) == host(str(rr.get("card_url"))):
@@ -116,7 +124,8 @@ def problems(r, stem, author=None):
     need(not any(WEB_ADDRESS.search(text) for text in words + plain), "leave web addresses out of names, the summary and the receipt's plain fields")
     resp = r.get("response")
     if resp is not None:
-        need(isinstance(resp, dict) and all(isinstance(resp.get(k), str) and resp[k] for k in ("from", "date", "text")), "response needs from, date and text")
+        need(isinstance(resp, dict) and all(isinstance(resp.get(k), str) and resp[k] for k in ("from", "date", "text")),
+             "response needs from, date and text")
     return p
 
 

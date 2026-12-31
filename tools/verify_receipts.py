@@ -40,14 +40,17 @@ def verify_payment(network, tx_hash, observed_at, call=rpc):
             return {"status": "failed-tx", "detail": "the transaction failed on chain"}
         block = call(url, "eth_getBlockByNumber", [rec["blockNumber"], False]).get("result") or {}
         mined = datetime.datetime.fromtimestamp(int(block["timestamp"], 16), datetime.UTC)
-    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError, OverflowError) as e:  # network or malformed answer: never guess
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError, OverflowError) as e:
+        # A network failure or a malformed answer: never guess.
         return {"status": "unreachable", "detail": f"lookup failed: {type(e).__name__}"}
     when = datetime.datetime.fromisoformat(str(observed_at))
     if when.tzinfo is None:
         when = when.replace(tzinfo=datetime.UTC) + datetime.timedelta(days=1)  # a bare date covers the whole day
     if mined > when:
-        return {"status": "after-review", "detail": "the payment was mined after the date the review says it observed", "mined_at": mined.isoformat(), "block": int(rec["blockNumber"], 16)}
-    return {"status": "confirmed", "detail": f"found on {network}, succeeded, mined {mined.date()}", "mined_at": mined.isoformat(), "block": int(rec["blockNumber"], 16)}
+        return {"status": "after-review", "detail": "the payment was mined after the date the review says it observed",
+                "mined_at": mined.isoformat(), "block": int(rec["blockNumber"], 16)}
+    return {"status": "confirmed", "detail": f"found on {network}, succeeded, mined {mined.date()}",
+            "mined_at": mined.isoformat(), "block": int(rec["blockNumber"], 16)}
 
 
 CACHE = os.environ.get("A2AREVIEWS_CACHE", "/var/tmp/a2areviews-receipts.json")

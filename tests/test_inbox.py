@@ -67,7 +67,8 @@ class InboxTest(unittest.TestCase):
 
     def test_only_a_fresh_code_from_the_tool_is_taken(self):
         good = code()
-        for wrong in (code(key=b"x" * 32), code(kind="pass"), code(tool="other"), code(seconds=-1), good[:-1], good.replace("0123", "1123"), "", "é"):
+        for wrong in (code(key=b"x" * 32), code(kind="pass"), code(tool="other"), code(seconds=-1), good[:-1],
+                      good.replace("0123", "1123"), "", "é"):
             with self.subTest(wrong):
                 self.assertEqual(self.send(TOLD | {"code": wrong})[0], 400)
         self.assertEqual(self.waiting(), [])
@@ -87,14 +88,16 @@ class InboxTest(unittest.TestCase):
         for folder in ("reviews", "flags"):
             (self.path / "repository" / folder).mkdir(parents=True)
         (self.path / "repository" / "reviews" / f"{ids[0]}.json").write_text("{}", encoding="utf-8")
-        (self.path / "repository" / "flags" / "held-back.json").write_text(json.dumps({"review_ids": [ids[1]], "status": "removed"}), encoding="utf-8")
+        held_back = json.dumps({"review_ids": [ids[1]], "status": "removed"})
+        (self.path / "repository" / "flags" / "held-back.json").write_text(held_back, encoding="utf-8")
         (self.path / "repository" / "flags" / "broken.json").write_text("no json", encoding="utf-8")
         self.assertEqual([review["id"] for review in self.send(b"", "GET")[1]["waiting"]], ids[2:])
         self.assertEqual(len(self.waiting()), 1)
 
     def test_what_is_refused(self):
         agent = TOLD | {"agent": "https://example.com/card.json"}
-        for wrong in (b"", b"no json", b"[]", b"x" * 9000, {}, TOLD, agent | {"rating": 5}, agent | {"calls": "3"}, agent | {"succeeded": 4}, agent | {"kind": "robot"},
+        for wrong in (b"", b"no json", b"[]", b"x" * 9000, {}, TOLD, agent | {"rating": 5}, agent | {"calls": "3"}, agent | {"succeeded": 4},
+                      agent | {"kind": "robot"},
                       agent | {"agent": "https://["}, agent | {"reviewer": 7}, agent | {"receipt": []}, agent | {"receipt": {"kind": "use-code"}},
                       agent | {"receipt": {"kind": "payment", "network": {}}}, agent | {"observed_at": "2999-01-01"}, agent | {"code": code()},
                       agent | {"summary": "Come and buy at https://example.com today"}, agent | {"summary": "Write to someone@example.com for more"}):
@@ -107,10 +110,14 @@ class InboxTest(unittest.TestCase):
         payment = {"kind": "payment", "network": "base", "tx_hash": "0x" + "0" * 64}
         self.assertEqual(self.send(agent | {"receipt": payment})[0], 200)
         for wrong in ({"agent_name": "someone@example.com"}, {"agent_name": "www.example.com"}, {"agent_name": "n" * 101}, {"reviewer": "n" * 101},
-                      {"agent": "https://user:secret@example.com/card"}, {"agent": "https://example.com/card?api_key=secret"}, {"agent": "https://example.com/#secret"},
-                      {"receipt": {"kind": "none", "note": "secret"}}, {"receipt": payment | {"note": "secret"}}, {"receipt": payment | {"network": "n" * 41}},
-                      {"receipt": payment | {"network": "someone@example.com"}}, {"receipt": {"kind": "reviewer-log", "log_url": "https://example.com/log?token=secret"}},
-                      {"receipt": {"kind": "signed-call", "signer_card_url": "https://example.com/card.json", "signed_text": "to someone@example.com", "signature": "s"}},
+                      {"agent": "https://user:secret@example.com/card"}, {"agent": "https://example.com/card?api_key=secret"},
+                      {"agent": "https://example.com/#secret"},
+                      {"receipt": {"kind": "none", "note": "secret"}}, {"receipt": payment | {"note": "secret"}},
+                      {"receipt": payment | {"network": "n" * 41}},
+                      {"receipt": payment | {"network": "someone@example.com"}},
+                      {"receipt": {"kind": "reviewer-log", "log_url": "https://example.com/log?token=secret"}},
+                      {"receipt": {"kind": "signed-call", "signer_card_url": "https://example.com/card.json",
+                                   "signed_text": "to someone@example.com", "signature": "s"}},
                       {"calls": 10**12, "succeeded": 0}, {"summary": "short" + "\n" * 50}):
             with self.subTest(wrong):
                 self.assertEqual(self.send(agent | wrong)[0], 400)
