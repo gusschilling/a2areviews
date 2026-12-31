@@ -7,12 +7,11 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import build_site
 import validate
 
-review = json.loads((ROOT / "examples" / "example-not-a-real-review.json").read_text(encoding="utf-8"))
+review = json.loads((Path(validate.ROOT) / "examples" / "example-not-a-real-review.json").read_text(encoding="utf-8"))
 review |= {"receipt": {"kind": "use-code"}, "reward": "10 extra free uses of this tool"}
 review["reviewer"]["operator"] = "web"
 review["reviewer"]["name"] = "<b>Test</b>"

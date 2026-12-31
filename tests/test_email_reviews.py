@@ -5,11 +5,10 @@ import os
 import sys
 import tempfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import validate
 
-with open(os.path.join(ROOT, "examples", "example-not-a-real-review.json"), encoding="utf-8") as example:
+with open(os.path.join(validate.ROOT, "examples", "example-not-a-real-review.json"), encoding="utf-8") as example:
     review = json.load(example)
 review["reviewer"]["operator"] = "email"
 assert validate.problems(review, review["id"], validate.MAINTAINER) == []
