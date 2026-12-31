@@ -1,0 +1,5 @@
+# a2areviews.org. Goes to /etc/cron.d/a2areviews-site.
+# Every minute: when main has moved, pull it and run server/live.sh. When it hasn't, nothing. The program comes from the hub's deploy folder.
+* * * * * root /usr/local/sbin/nestedweb-go-live /srv/a2areviews/repo >> /var/log/a2areviews-site.log 2>&1
+# Every 10 minutes: build the pages again, for the chart of the six checks, whose counts another job writes.
+*/10 * * * * root cd /srv/a2areviews/repo && python3 tools/build_site.py /srv/a2areviews/site >> /var/log/a2areviews-site.log 2>&1
